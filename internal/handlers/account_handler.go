@@ -24,17 +24,37 @@ func NewAccountHandler(service *service.AccountService) *AccountHandler {
 	}
 }
 
-// CreateAccountRequest represents the account creation payload.
+// --------------------
+// REQUEST / RESPONSE DTOs
+// --------------------
+
 type CreateAccountRequest struct {
 	CustomerID     int64 `json:"customer_id"`
 	InitialDeposit int64 `json:"initial_deposit"`
 }
+
+type BalanceResponse struct {
+	AccountID int64 `json:"account_id"`
+	Balance   int64 `json:"balance"`
+}
+
+type TransferFundsRequest struct {
+	FromAccountID int64 `json:"from_account_id"`
+	ToAccountID   int64 `json:"to_account_id"`
+	Amount        int64 `json:"amount"`
+}
+
+// --------------------
+// CREATE ACCOUNT
+// --------------------
 
 // CreateAccount handles account creation requests.
 func (h *AccountHandler) CreateAccount(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
+	defer r.Body.Close()
+
 	var req CreateAccountRequest
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -62,7 +82,11 @@ func (h *AccountHandler) CreateAccount(
 	_ = json.NewEncoder(w).Encode(account)
 }
 
-// GetBalance handles retrieving an account balance by ID.
+// --------------------
+// GET BALANCE
+// --------------------
+
+// GetBalance retrieves account balance by account ID.
 func (h *AccountHandler) GetBalance(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -88,8 +112,70 @@ func (h *AccountHandler) GetBalance(
 
 	w.Header().Set("Content-Type", "application/json")
 
-	_ = json.NewEncoder(w).Encode(map[string]interface{}{
-		"account_id": accountID,
-		"balance":    balance,
+	_ = json.NewEncoder(w).Encode(BalanceResponse{
+		AccountID: accountID,
+		Balance:   balance,
 	})
+}
+
+// --------------------
+// TRANSFER FUNDS
+// --------------------
+
+// TransferFunds handles money transfers between accounts.
+func (h *AccountHandler) TransferFunds(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	defer r.Body.Close()
+
+	var req TransferFundsRequest
+
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.FromAccountID <= 0 || req.ToAccountID <= 0 {
+		http.Error(w, "invalid account id", http.StatusBadRequest)
+		return
+	}
+
+	transfer, err := h.service.TransferFunds(
+		req.FromAccountID,
+		req.ToAccountID,
+		req.Amount,
+	)
+
+	if err != nil {
+
+		switch {
+
+		case errors.Is(err, service.ErrInvalidTransferAmount):
+			http.Error(w, err.Error(), http.StatusBadRequest)
+
+		case errors.Is(err, service.ErrSameAccountTransfer):
+			http.Error(w, err.Error(), http.StatusBadRequest)
+
+		case errors.Is(err, store.ErrInsufficientFunds):
+			http.Error(w, err.Error(), http.StatusConflict)
+
+		case errors.Is(err, store.ErrAccountNotFound):
+			http.Error(w, err.Error(), http.StatusNotFound)
+
+		default:
+			http.Error(
+				w,
+				"internal server error",
+				http.StatusInternalServerError,
+			)
+		}
+
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+
+	_ = json.NewEncoder(w).Encode(transfer)
 }

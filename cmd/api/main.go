@@ -22,6 +22,7 @@ func main() {
 
 	router.Post("/accounts", accountHandler.CreateAccount)
 	router.Get("/accounts/{id}/balance", accountHandler.GetBalance)
+	router.Post("/transfers", accountHandler.TransferFunds)
 
 	log.Println("server running on :3000")
 
