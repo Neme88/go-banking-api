@@ -9,6 +9,9 @@ The application currently supports:
 - Initial deposits during account creation
 - Business validation for invalid deposits
 - Concurrency-safe in-memory storage
+- Atomic transfer business logic
+- Transfer validation rules
+- Transfer recording support
 - Unit and integration testing
 
 The project is structured using layered architecture principles to separate HTTP concerns, business logic, and persistence.
@@ -201,7 +204,9 @@ HTTP Status:
 
 ---
 
-# Design Decisions
+# Design Decisions/Concurrency
+
+Transfers are executed atomically under a write lock to prevent partial balance updates during concurrent operations.
 
 ## In-memory persistence
 
@@ -263,6 +268,9 @@ These tests validate:
 - deposit validation
 - balance retrieval logic
 - account lookup behavior
+- transfer execution logic
+- insufficient balance validation
+- invalid transfer amount validation
 
 ---
 

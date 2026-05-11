@@ -1,13 +1,15 @@
 package service
 
 import (
-	"testing"
-
-	"git.codesubmit.io/citiq-prepaid/banking-api-ayygfc/internal/models"
 	"git.codesubmit.io/citiq-prepaid/banking-api-ayygfc/internal/store"
+	"testing"
 )
 
-func TestCreateAccount(t *testing.T) {
+// --------------------
+// CREATE ACCOUNT TESTS
+// --------------------
+
+func TestCreateAccount_Success(t *testing.T) {
 	accountStore := store.NewAccountStore()
 	accountService := NewAccountService(accountStore)
 
@@ -17,60 +19,50 @@ func TestCreateAccount(t *testing.T) {
 	}
 
 	if account.ID != 1 {
-		t.Errorf("expected account ID to be 1, got %d", account.ID)
+		t.Errorf("expected account ID 1, got %d", account.ID)
 	}
 
 	if account.CustomerID != 1 {
-		t.Errorf(
-			"expected customer ID to be 1, got %d",
-			account.CustomerID,
-		)
+		t.Errorf("expected customer ID 1, got %d", account.CustomerID)
 	}
 
 	if account.Balance != 5000 {
-		t.Errorf(
-			"expected balance to be 5000, got %d",
-			account.Balance,
-		)
+		t.Errorf("expected balance 5000, got %d", account.Balance)
 	}
 }
 
-func TestCreateAccountWithNegativeDeposit(t *testing.T) {
+func TestCreateAccount_InvalidDeposit(t *testing.T) {
 	accountStore := store.NewAccountStore()
 	accountService := NewAccountService(accountStore)
 
 	_, err := accountService.CreateAccount(1, -100)
 
 	if err == nil {
-		t.Fatal("expected error for negative deposit, got nil")
+		t.Fatal("expected error for negative deposit")
 	}
 
 	if err != ErrInvalidInitialDeposit {
-		t.Errorf(
-			"expected ErrInvalidInitialDeposit, got %v",
-			err,
-		)
+		t.Errorf("expected ErrInvalidInitialDeposit, got %v", err)
 	}
 }
+
+// --------------------
+// GET BALANCE TESTS
+// --------------------
 
 func TestGetBalance_Success(t *testing.T) {
 	accountStore := store.NewAccountStore()
 	accountService := NewAccountService(accountStore)
 
-	acc := &models.Account{
-		CustomerID: 1,
-		Balance:    5000,
-	}
+	acc, _ := accountService.CreateAccount(1, 5000)
 
-	created := accountStore.Create(acc)
-
-	balance, err := accountService.GetBalance(created.ID)
+	balance, err := accountService.GetBalance(acc.ID)
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
 
 	if balance != 5000 {
-		t.Fatalf("expected balance 5000, got %d", balance)
+		t.Errorf("expected balance 5000, got %d", balance)
 	}
 }
 
@@ -81,6 +73,66 @@ func TestGetBalance_NotFound(t *testing.T) {
 	_, err := accountService.GetBalance(999)
 
 	if err == nil {
-		t.Fatal("expected error, got nil")
+		t.Fatal("expected error for missing account")
+	}
+}
+
+// --------------------
+// TRANSFER TESTS
+// --------------------
+
+func TestTransferFunds_Success(t *testing.T) {
+	accountStore := store.NewAccountStore()
+	accountService := NewAccountService(accountStore)
+
+	from, _ := accountService.CreateAccount(1, 5000)
+	to, _ := accountService.CreateAccount(2, 1000)
+
+	transfer, err := accountService.TransferFunds(from.ID, to.ID, 2000)
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	if transfer.Amount != 2000 {
+		t.Errorf("expected transfer 2000, got %d", transfer.Amount)
+	}
+
+	updatedFrom, _ := accountStore.GetByID(from.ID)
+	updatedTo, _ := accountStore.GetByID(to.ID)
+
+	if updatedFrom.Balance != 3000 {
+		t.Errorf("expected sender balance 3000, got %d", updatedFrom.Balance)
+	}
+
+	if updatedTo.Balance != 3000 {
+		t.Errorf("expected receiver balance 3000, got %d", updatedTo.Balance)
+	}
+}
+
+func TestTransferFunds_InsufficientBalance(t *testing.T) {
+	accountStore := store.NewAccountStore()
+	accountService := NewAccountService(accountStore)
+
+	from, _ := accountService.CreateAccount(1, 1000)
+	to, _ := accountService.CreateAccount(2, 1000)
+
+	_, err := accountService.TransferFunds(from.ID, to.ID, 5000)
+
+	if err == nil {
+		t.Fatal("expected insufficient funds error")
+	}
+}
+
+func TestTransferFunds_InvalidAmount(t *testing.T) {
+	accountStore := store.NewAccountStore()
+	accountService := NewAccountService(accountStore)
+
+	from, _ := accountService.CreateAccount(1, 5000)
+	to, _ := accountService.CreateAccount(2, 1000)
+
+	_, err := accountService.TransferFunds(from.ID, to.ID, 0)
+
+	if err == nil {
+		t.Fatal("expected invalid amount error")
 	}
 }
