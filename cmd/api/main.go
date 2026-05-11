@@ -1,0 +1,30 @@
+package main
+
+import (
+	"log"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+
+	"git.codesubmit.io/citiq-prepaid/banking-api-ayygfc/internal/handlers"
+	"git.codesubmit.io/citiq-prepaid/banking-api-ayygfc/internal/service"
+	"git.codesubmit.io/citiq-prepaid/banking-api-ayygfc/internal/store"
+)
+
+func main() {
+	accountStore := store.NewAccountStore()
+
+	accountService := service.NewAccountService(accountStore)
+
+	accountHandler := handlers.NewAccountHandler(accountService)
+
+	router := chi.NewRouter()
+
+	router.Post("/accounts", accountHandler.CreateAccount)
+
+	log.Println("server running on :3000")
+
+	if err := http.ListenAndServe(":3000", router); err != nil {
+		log.Fatal(err)
+	}
+}
