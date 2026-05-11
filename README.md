@@ -5,6 +5,7 @@ A simple internal banking API built in Go as part of the Citiq Prepaid backend e
 The application currently supports:
 
 - Creating bank accounts
+- Retrieving account balances
 - Initial deposits during account creation
 - Business validation for invalid deposits
 - Concurrency-safe in-memory storage
@@ -19,6 +20,7 @@ The project is structured using layered architecture principles to separate HTTP
 ## Implemented Features
 
 - Create bank account
+- Retrieve account balance
 - Initial deposit validation
 - In-memory account persistence
 - Concurrency-safe account storage
@@ -73,6 +75,7 @@ The application follows a layered architecture.
 | models | Domain entities |
 
 This separation improves:
+
 - maintainability
 - readability
 - scalability
@@ -122,9 +125,9 @@ go test -v ./...
 POST /accounts
 ```
 
-### Example Request
+### Example POST Request
 
-```json
+```bash
 curl -X POST http://localhost:3000/accounts \
   -H "Content-Type: application/json" \
   -d '{
@@ -133,7 +136,7 @@ curl -X POST http://localhost:3000/accounts \
   }'
 ```
 
-### Example Response
+### Example POST Response
 
 ```json
 {
@@ -145,6 +148,59 @@ curl -X POST http://localhost:3000/accounts \
 
 ---
 
+## Get Account Balance
+
+### Request
+
+```http
+GET /accounts/{id}/balance
+```
+
+### Example GET Request
+
+```bash
+curl http://localhost:3000/accounts/1/balance
+```
+
+### Example GET Response
+
+```json
+{
+  "account_id": 1,
+  "balance": 5000
+}
+```
+
+### Error Responses
+
+#### Invalid Account ID
+
+```text
+invalid account id
+```
+
+HTTP Status:
+
+```text
+400 Bad Request
+```
+
+---
+
+#### Account Not Found
+
+```text
+account not found
+```
+
+HTTP Status:
+
+```text
+404 Not Found
+```
+
+---
+
 # Design Decisions
 
 ## In-memory persistence
@@ -152,6 +208,7 @@ curl -X POST http://localhost:3000/accounts \
 The application currently stores data in memory using Go maps.
 
 This approach was intentionally chosen to:
+
 - simplify local execution
 - reduce infrastructure complexity
 - focus on business logic and architecture
@@ -165,9 +222,11 @@ The store layer abstraction allows future migration to persistent database stora
 The application uses `sync.RWMutex` to protect shared account state.
 
 This ensures:
+
 - safe concurrent reads
 - safe concurrent writes
 - atomic account creation operations
+- safe balance retrieval operations
 
 ---
 
@@ -176,6 +235,12 @@ This ensures:
 Balances are represented using `int64`.
 
 Floating-point types are intentionally avoided because they can introduce precision issues that are unsafe for financial systems.
+
+This ensures:
+
+- deterministic arithmetic
+- no floating-point rounding errors
+- financial correctness
 
 ---
 
@@ -192,9 +257,12 @@ internal/service/account_service_test.go
 ```
 
 These tests validate:
+
 - business rules
 - account creation logic
 - deposit validation
+- balance retrieval logic
+- account lookup behavior
 
 ---
 
@@ -207,10 +275,12 @@ tests/integration/account_handler_test.go
 ```
 
 These tests validate:
+
 - HTTP request lifecycle
 - routing
 - request validation
 - response handling
+- end-to-end API behavior
 
 ---
 
@@ -218,7 +288,6 @@ These tests validate:
 
 The current implementation intentionally does not yet include:
 
-- balance retrieval
 - fund transfers
 - transfer history
 - persistent database storage
@@ -236,3 +305,5 @@ These features will be added incrementally in future iterations.
 - Uses Go standard testing package
 - Follows idiomatic Go project structure conventions
 - Uses layered architecture for separation of concerns
+- Uses `sync.RWMutex` for concurrency safety
+- Uses in-memory storage for simplified assessment execution

@@ -21,6 +21,7 @@ func main() {
 	router := chi.NewRouter()
 
 	router.Post("/accounts", accountHandler.CreateAccount)
+	router.Get("/accounts/{id}/balance", accountHandler.GetBalance)
 
 	log.Println("server running on :3000")
 

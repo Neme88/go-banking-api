@@ -2,9 +2,14 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
+	"strconv"
+
+	"github.com/go-chi/chi/v5"
 
 	"git.codesubmit.io/citiq-prepaid/banking-api-ayygfc/internal/service"
+	"git.codesubmit.io/citiq-prepaid/banking-api-ayygfc/internal/store"
 )
 
 // AccountHandler handles account HTTP requests.
@@ -55,4 +60,36 @@ func (h *AccountHandler) CreateAccount(
 	w.WriteHeader(http.StatusCreated)
 
 	_ = json.NewEncoder(w).Encode(account)
+}
+
+// GetBalance handles retrieving an account balance by ID.
+func (h *AccountHandler) GetBalance(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	accountIDStr := chi.URLParam(r, "id")
+
+	accountID, err := strconv.ParseInt(accountIDStr, 10, 64)
+	if err != nil || accountID <= 0 {
+		http.Error(w, "invalid account id", http.StatusBadRequest)
+		return
+	}
+
+	balance, err := h.service.GetBalance(accountID)
+	if err != nil {
+		if errors.Is(err, store.ErrAccountNotFound) {
+			http.Error(w, "account not found", http.StatusNotFound)
+			return
+		}
+
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"account_id": accountID,
+		"balance":    balance,
+	})
 }

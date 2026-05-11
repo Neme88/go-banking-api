@@ -16,15 +16,16 @@ more difficult.
 ## Decision
 
 The project will adopt a layered package structure:
-
+```text
 cmd/
-    api/
+└── api/
 
 internal/
-    handlers/
-    service/
-    store/
-    models/
+├── handlers/
+├── service/
+├── store/
+└── models/
+```
 
 The `handlers` package is responsible for HTTP request handling,
 the `service` package contains business logic,

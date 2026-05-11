@@ -26,6 +26,7 @@ func (s *AccountService) CreateAccount(
 	customerID int64,
 	initialDeposit int64,
 ) (*models.Account, error) {
+
 	if initialDeposit < 0 {
 		return nil, ErrInvalidInitialDeposit
 	}
@@ -36,4 +37,14 @@ func (s *AccountService) CreateAccount(
 	}
 
 	return s.store.Create(account), nil
+}
+
+// GetBalance retrieves the balance of an account by ID.
+func (s *AccountService) GetBalance(accountID int64) (int64, error) {
+	account, err := s.store.GetByID(accountID)
+	if err != nil {
+		return 0, err
+	}
+
+	return account.Balance, nil
 }
