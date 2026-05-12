@@ -12,18 +12,38 @@ import (
 )
 
 func main() {
+
+	// -------------------------
+	// Store layer initialization
+	// -------------------------
 	accountStore := store.NewAccountStore()
+	customerStore := store.NewCustomerStore()
 
-	accountService := service.NewAccountService(accountStore)
+	// -------------------------
+	// Service layer (business logic)
+	// -------------------------
+	accountService := service.NewAccountService(
+		accountStore,
+		customerStore,
+	)
 
+	// -------------------------
+	// Handler layer (HTTP)
+	// -------------------------
 	accountHandler := handlers.NewAccountHandler(accountService)
 
+	// -------------------------
+	// Router setup
+	// -------------------------
 	router := chi.NewRouter()
 
 	router.Post("/accounts", accountHandler.CreateAccount)
 	router.Get("/accounts/{id}/balance", accountHandler.GetBalance)
 	router.Post("/transfers", accountHandler.TransferFunds)
 
+	// -------------------------
+	// Start server
+	// -------------------------
 	log.Println("server running on :3000")
 
 	if err := http.ListenAndServe(":3000", router); err != nil {

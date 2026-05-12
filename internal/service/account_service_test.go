@@ -1,8 +1,9 @@
 package service
 
 import (
-	"git.codesubmit.io/citiq-prepaid/banking-api-ayygfc/internal/store"
 	"testing"
+
+	"git.codesubmit.io/citiq-prepaid/banking-api-ayygfc/internal/store"
 )
 
 // --------------------
@@ -11,7 +12,8 @@ import (
 
 func TestCreateAccount_Success(t *testing.T) {
 	accountStore := store.NewAccountStore()
-	accountService := NewAccountService(accountStore)
+	customerStore := store.NewCustomerStore()
+	accountService := NewAccountService(accountStore, customerStore)
 
 	account, err := accountService.CreateAccount(1, 5000)
 	if err != nil {
@@ -33,7 +35,8 @@ func TestCreateAccount_Success(t *testing.T) {
 
 func TestCreateAccount_InvalidDeposit(t *testing.T) {
 	accountStore := store.NewAccountStore()
-	accountService := NewAccountService(accountStore)
+	customerStore := store.NewCustomerStore()
+	accountService := NewAccountService(accountStore, customerStore)
 
 	_, err := accountService.CreateAccount(1, -100)
 
@@ -46,13 +49,30 @@ func TestCreateAccount_InvalidDeposit(t *testing.T) {
 	}
 }
 
+func TestCreateAccount_InvalidCustomer(t *testing.T) {
+	accountStore := store.NewAccountStore()
+	customerStore := store.NewCustomerStore()
+	accountService := NewAccountService(accountStore, customerStore)
+
+	_, err := accountService.CreateAccount(999, 1000)
+
+	if err == nil {
+		t.Fatal("expected error for invalid customer")
+	}
+
+	if err != store.ErrCustomerNotFound {
+		t.Errorf("expected ErrCustomerNotFound, got %v", err)
+	}
+}
+
 // --------------------
 // GET BALANCE TESTS
 // --------------------
 
 func TestGetBalance_Success(t *testing.T) {
 	accountStore := store.NewAccountStore()
-	accountService := NewAccountService(accountStore)
+	customerStore := store.NewCustomerStore()
+	accountService := NewAccountService(accountStore, customerStore)
 
 	acc, _ := accountService.CreateAccount(1, 5000)
 
@@ -68,7 +88,8 @@ func TestGetBalance_Success(t *testing.T) {
 
 func TestGetBalance_NotFound(t *testing.T) {
 	accountStore := store.NewAccountStore()
-	accountService := NewAccountService(accountStore)
+	customerStore := store.NewCustomerStore()
+	accountService := NewAccountService(accountStore, customerStore)
 
 	_, err := accountService.GetBalance(999)
 
@@ -83,7 +104,8 @@ func TestGetBalance_NotFound(t *testing.T) {
 
 func TestTransferFunds_Success(t *testing.T) {
 	accountStore := store.NewAccountStore()
-	accountService := NewAccountService(accountStore)
+	customerStore := store.NewCustomerStore()
+	accountService := NewAccountService(accountStore, customerStore)
 
 	from, _ := accountService.CreateAccount(1, 5000)
 	to, _ := accountService.CreateAccount(2, 1000)
@@ -111,7 +133,8 @@ func TestTransferFunds_Success(t *testing.T) {
 
 func TestTransferFunds_InsufficientBalance(t *testing.T) {
 	accountStore := store.NewAccountStore()
-	accountService := NewAccountService(accountStore)
+	customerStore := store.NewCustomerStore()
+	accountService := NewAccountService(accountStore, customerStore)
 
 	from, _ := accountService.CreateAccount(1, 1000)
 	to, _ := accountService.CreateAccount(2, 1000)
@@ -125,7 +148,8 @@ func TestTransferFunds_InsufficientBalance(t *testing.T) {
 
 func TestTransferFunds_InvalidAmount(t *testing.T) {
 	accountStore := store.NewAccountStore()
-	accountService := NewAccountService(accountStore)
+	customerStore := store.NewCustomerStore()
+	accountService := NewAccountService(accountStore, customerStore)
 
 	from, _ := accountService.CreateAccount(1, 5000)
 	to, _ := accountService.CreateAccount(2, 1000)

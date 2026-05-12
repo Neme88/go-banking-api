@@ -7,31 +7,52 @@ import (
 	"git.codesubmit.io/citiq-prepaid/banking-api-ayygfc/internal/store"
 )
 
-// Errors
+// --------------------
+// Domain Errors
+// --------------------
+
 var (
 	ErrInvalidInitialDeposit = errors.New("initial deposit cannot be negative")
 	ErrInvalidTransferAmount = errors.New("transfer amount must be greater than zero")
 	ErrSameAccountTransfer   = errors.New("cannot transfer to same account")
 )
 
-// AccountService contains business logic for accounts.
+// --------------------
+// Account Service
+// --------------------
+
 type AccountService struct {
-	store *store.AccountStore
+	store         *store.AccountStore
+	customerStore *store.CustomerStore
 }
 
-// NewAccountService creates a new account service.
-func NewAccountService(store *store.AccountStore) *AccountService {
+// NewAccountService creates a new account service with required dependencies.
+func NewAccountService(
+	store *store.AccountStore,
+	customerStore *store.CustomerStore,
+) *AccountService {
 	return &AccountService{
-		store: store,
+		store:         store,
+		customerStore: customerStore,
 	}
 }
 
-// CreateAccount creates a new bank account.
+// --------------------
+// Create Account
+// --------------------
+
 func (s *AccountService) CreateAccount(
 	customerID int64,
 	initialDeposit int64,
 ) (*models.Account, error) {
 
+	// Validate customer exists.
+	_, err := s.customerStore.GetByID(customerID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Validate deposit.
 	if initialDeposit < 0 {
 		return nil, ErrInvalidInitialDeposit
 	}
@@ -44,7 +65,10 @@ func (s *AccountService) CreateAccount(
 	return s.store.Create(account), nil
 }
 
-// GetBalance retrieves account balance.
+// --------------------
+// Get Balance
+// --------------------
+
 func (s *AccountService) GetBalance(
 	accountID int64,
 ) (int64, error) {
@@ -57,21 +81,49 @@ func (s *AccountService) GetBalance(
 	return account.Balance, nil
 }
 
-// TransferFunds validates and processes account transfers.
+// --------------------
+// Get Account
+// --------------------
+
+// GetAccount retrieves a full account entity.
+func (s *AccountService) GetAccount(
+	accountID int64,
+) (*models.Account, error) {
+	return s.store.GetByID(accountID)
+}
+
+// --------------------
+// Get Customer
+// --------------------
+
+// GetCustomer retrieves customer details.
+func (s *AccountService) GetCustomer(
+	customerID int64,
+) (*models.Customer, error) {
+	return s.customerStore.GetByID(customerID)
+}
+
+// --------------------
+// Transfer Funds
+// --------------------
+
 func (s *AccountService) TransferFunds(
 	fromAccountID int64,
 	toAccountID int64,
 	amount int64,
 ) (*models.Transfer, error) {
 
+	// Validate amount.
 	if amount <= 0 {
 		return nil, ErrInvalidTransferAmount
 	}
 
+	// Prevent self-transfer.
 	if fromAccountID == toAccountID {
 		return nil, ErrSameAccountTransfer
 	}
 
+	// Delegate atomic transfer to store layer.
 	return s.store.Transfer(
 		fromAccountID,
 		toAccountID,

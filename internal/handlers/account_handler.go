@@ -12,12 +12,14 @@ import (
 	"git.codesubmit.io/citiq-prepaid/banking-api-ayygfc/internal/store"
 )
 
-// AccountHandler handles account HTTP requests.
+// --------------------
+// Handler
+// --------------------
+
 type AccountHandler struct {
 	service *service.AccountService
 }
 
-// NewAccountHandler creates a new account handler.
 func NewAccountHandler(service *service.AccountService) *AccountHandler {
 	return &AccountHandler{
 		service: service,
@@ -25,17 +27,12 @@ func NewAccountHandler(service *service.AccountService) *AccountHandler {
 }
 
 // --------------------
-// REQUEST / RESPONSE DTOs
+// DTOs
 // --------------------
 
 type CreateAccountRequest struct {
 	CustomerID     int64 `json:"customer_id"`
 	InitialDeposit int64 `json:"initial_deposit"`
-}
-
-type BalanceResponse struct {
-	AccountID int64 `json:"account_id"`
-	Balance   int64 `json:"balance"`
 }
 
 type TransferFundsRequest struct {
@@ -44,11 +41,50 @@ type TransferFundsRequest struct {
 	Amount        int64 `json:"amount"`
 }
 
+type CustomerResponse struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type AccountResponse struct {
+	ID       int64            `json:"id"`
+	Customer CustomerResponse `json:"customer"`
+	Balance  int64            `json:"balance"`
+}
+
+// --------------------
+// Helpers
+// --------------------
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+
+	_ = json.NewEncoder(w).Encode(map[string]string{
+		"error": message,
+	})
+}
+
+func buildAccountResponse(
+	accountID int64,
+	customerID int64,
+	customerName string,
+	balance int64,
+) AccountResponse {
+	return AccountResponse{
+		ID: accountID,
+		Customer: CustomerResponse{
+			ID:   customerID,
+			Name: customerName,
+		},
+		Balance: balance,
+	}
+}
+
 // --------------------
 // CREATE ACCOUNT
 // --------------------
 
-// CreateAccount handles account creation requests.
 func (h *AccountHandler) CreateAccount(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -58,12 +94,12 @@ func (h *AccountHandler) CreateAccount(
 	var req CreateAccountRequest
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 
 	if req.CustomerID <= 0 {
-		http.Error(w, "invalid customer id", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "invalid customer id")
 		return
 	}
 
@@ -71,22 +107,47 @@ func (h *AccountHandler) CreateAccount(
 		req.CustomerID,
 		req.InitialDeposit,
 	)
+
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+
+		switch {
+
+		case errors.Is(err, store.ErrCustomerNotFound):
+			writeError(w, http.StatusBadRequest, "invalid customer id")
+
+		case errors.Is(err, service.ErrInvalidInitialDeposit):
+			writeError(w, http.StatusBadRequest, err.Error())
+
+		default:
+			writeError(w, http.StatusInternalServerError, "internal server error")
+		}
+
 		return
 	}
+
+	customer, err := h.service.GetCustomer(account.CustomerID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "customer lookup failed")
+		return
+	}
+
+	response := buildAccountResponse(
+		account.ID,
+		customer.ID,
+		customer.Name,
+		account.Balance,
+	)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 
-	_ = json.NewEncoder(w).Encode(account)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // --------------------
 // GET BALANCE
 // --------------------
 
-// GetBalance retrieves account balance by account ID.
 func (h *AccountHandler) GetBalance(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -95,34 +156,44 @@ func (h *AccountHandler) GetBalance(
 
 	accountID, err := strconv.ParseInt(accountIDStr, 10, 64)
 	if err != nil || accountID <= 0 {
-		http.Error(w, "invalid account id", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "invalid account id")
 		return
 	}
 
-	balance, err := h.service.GetBalance(accountID)
+	account, err := h.service.GetAccount(accountID)
 	if err != nil {
+
 		if errors.Is(err, store.ErrAccountNotFound) {
-			http.Error(w, "account not found", http.StatusNotFound)
+			writeError(w, http.StatusNotFound, "account not found")
 			return
 		}
 
-		http.Error(w, "internal server error", http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
+	customer, err := h.service.GetCustomer(account.CustomerID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "customer lookup failed")
+		return
+	}
+
+	response := buildAccountResponse(
+		account.ID,
+		customer.ID,
+		customer.Name,
+		account.Balance,
+	)
+
 	w.Header().Set("Content-Type", "application/json")
 
-	_ = json.NewEncoder(w).Encode(BalanceResponse{
-		AccountID: accountID,
-		Balance:   balance,
-	})
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // --------------------
 // TRANSFER FUNDS
 // --------------------
 
-// TransferFunds handles money transfers between accounts.
 func (h *AccountHandler) TransferFunds(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -132,12 +203,12 @@ func (h *AccountHandler) TransferFunds(
 	var req TransferFundsRequest
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 
 	if req.FromAccountID <= 0 || req.ToAccountID <= 0 {
-		http.Error(w, "invalid account id", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "invalid account id")
 		return
 	}
 
@@ -152,23 +223,19 @@ func (h *AccountHandler) TransferFunds(
 		switch {
 
 		case errors.Is(err, service.ErrInvalidTransferAmount):
-			http.Error(w, err.Error(), http.StatusBadRequest)
+			writeError(w, http.StatusBadRequest, err.Error())
 
 		case errors.Is(err, service.ErrSameAccountTransfer):
-			http.Error(w, err.Error(), http.StatusBadRequest)
+			writeError(w, http.StatusBadRequest, err.Error())
 
 		case errors.Is(err, store.ErrInsufficientFunds):
-			http.Error(w, err.Error(), http.StatusConflict)
+			writeError(w, http.StatusConflict, err.Error())
 
 		case errors.Is(err, store.ErrAccountNotFound):
-			http.Error(w, err.Error(), http.StatusNotFound)
+			writeError(w, http.StatusNotFound, err.Error())
 
 		default:
-			http.Error(
-				w,
-				"internal server error",
-				http.StatusInternalServerError,
-			)
+			writeError(w, http.StatusInternalServerError, "internal server error")
 		}
 
 		return
