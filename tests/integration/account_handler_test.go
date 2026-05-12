@@ -30,6 +30,9 @@ func setupRouter() http.Handler {
 	router.Get("/accounts/{id}/balance", accountHandler.GetBalance)
 	router.Post("/transfers", accountHandler.TransferFunds)
 
+	// ✅ NEW ENDPOINT
+	router.Get("/accounts/{id}/transfers", accountHandler.GetTransferHistory)
+
 	return router
 }
 
@@ -91,12 +94,6 @@ func TestCreateAccountHandler_InvalidCustomerID(t *testing.T) {
 	}
 }
 
-//
-// ----------------------
-// NEW: CUSTOMER TEST
-// ----------------------
-//
-
 func TestCreateAccountHandler_CustomerNotFound(t *testing.T) {
 	router := setupRouter()
 
@@ -111,7 +108,6 @@ func TestCreateAccountHandler_CustomerNotFound(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	router.ServeHTTP(recorder, req)
 
-	// IMPORTANT: this validates the customer layer integration
 	if recorder.Code != http.StatusBadRequest {
 		t.Fatalf("expected status %d, got %d", http.StatusBadRequest, recorder.Code)
 	}
@@ -187,7 +183,6 @@ func TestGetBalanceHandler_AccountNotFound(t *testing.T) {
 func TestTransferFundsHandler_Success(t *testing.T) {
 	router := setupRouter()
 
-	// create accounts
 	router.ServeHTTP(httptest.NewRecorder(), createAccountReq(1, 5000))
 	router.ServeHTTP(httptest.NewRecorder(), createAccountReq(2, 1000))
 
@@ -253,13 +248,85 @@ func TestTransferFundsHandler_InvalidAmount(t *testing.T) {
 
 //
 // ----------------------
-// helper
+// TRANSFER HISTORY TESTS
+// ----------------------
+//
+
+func TestGetTransferHistoryHandler_Success(t *testing.T) {
+	router := setupRouter()
+
+	// create accounts
+	router.ServeHTTP(httptest.NewRecorder(), createAccountReq(1, 5000))
+	router.ServeHTTP(httptest.NewRecorder(), createAccountReq(2, 1000))
+
+	// create transfers
+	router.ServeHTTP(httptest.NewRecorder(), transferReq(1, 2, 1000))
+	router.ServeHTTP(httptest.NewRecorder(), transferReq(2, 1, 500))
+
+	req := httptest.NewRequest(http.MethodGet, "/accounts/1/transfers", nil)
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected status %d, got %d", http.StatusOK, rec.Code)
+	}
+
+	var response []map[string]interface{}
+	_ = json.NewDecoder(rec.Body).Decode(&response)
+
+	if len(response) != 2 {
+		t.Fatalf("expected 2 transfers, got %d", len(response))
+	}
+}
+
+func TestGetTransferHistoryHandler_InvalidID(t *testing.T) {
+	router := setupRouter()
+
+	req := httptest.NewRequest(http.MethodGet, "/accounts/abc/transfers", nil)
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected status %d, got %d", http.StatusBadRequest, rec.Code)
+	}
+}
+
+func TestGetTransferHistoryHandler_AccountNotFound(t *testing.T) {
+	router := setupRouter()
+
+	req := httptest.NewRequest(http.MethodGet, "/accounts/999/transfers", nil)
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected status %d, got %d", http.StatusNotFound, rec.Code)
+	}
+}
+
+//
+// ----------------------
+// HELPERS
 // ----------------------
 //
 
 func createAccountReq(customerID int64, deposit int64) *http.Request {
 	body := fmt.Sprintf(`{"customer_id": %d, "initial_deposit": %d}`, customerID, deposit)
 	req := httptest.NewRequest(http.MethodPost, "/accounts", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	return req
+}
+
+func transferReq(from int64, to int64, amount int64) *http.Request {
+	body := fmt.Sprintf(`{
+		"from_account_id": %d,
+		"to_account_id": %d,
+		"amount": %d
+	}`, from, to, amount)
+
+	req := httptest.NewRequest(http.MethodPost, "/transfers", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	return req
 }

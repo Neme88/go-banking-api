@@ -130,3 +130,13 @@ func (s *AccountService) TransferFunds(
 		amount,
 	)
 }
+
+// GetTransferHistory returns transfer history for an account.
+func (s *AccountService) GetTransferHistory(accountID int64) ([]*models.Transfer, error) {
+	_, err := s.store.GetByID(accountID)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.store.GetTransferHistory(accountID)
+}

@@ -1,38 +1,32 @@
-# Banking API
+# 📦 Banking API
 
-A simple internal banking API built in Go as part of the Citiq Prepaid backend engineering assessment.
+A layered in-memory banking API built in Go as part of the Citiq Prepaid backend engineering assessment.
 
-The application currently supports:
-
-- Creating bank accounts
-- Retrieving account balances
-- Initial deposits during account creation
-- Business validation for invalid deposits
-- Concurrency-safe in-memory storage
-- Atomic transfer business logic
-- Transfer validation rules
-- Transfer recording support
-- Unit and integration testing
-
-The project is structured using layered architecture principles to separate HTTP concerns, business logic, and persistence.
+The system demonstrates clean architecture principles, concurrency-safe in-memory persistence, and full end-to-end API behavior including transfers and transaction history.
 
 ---
 
-# Current Features
+## 🚀 Features
 
-## Implemented Features
+### ✅ Implemented Features
 
-- Create bank account
-- Retrieve account balance
+- Create bank accounts
+- Retrieve account balances
 - Initial deposit validation
-- In-memory account persistence
-- Concurrency-safe account storage
-- Unit tests for business logic
-- Integration tests for HTTP lifecycle
+- Customer validation
+- In-memory persistence layer
+- Concurrency-safe storage with `sync.RWMutex`
+- Atomic fund transfers
+- Transfer validation rules
+- Transfer history tracking
+- Full transaction recording
+- RESTful HTTP API (Chi router)
+- Comprehensive unit tests
+- End-to-end integration tests
 
 ---
 
-# Project Structure
+## 🧱 Project Structure
 
 ```text
 .
@@ -43,6 +37,7 @@ The project is structured using layered architecture principles to separate HTTP
 │   └── adr
 │       ├── ADR-001-project-structure.md
 │       ├── ADR-002-in-memory-persistence.md
+│       ├── ADR-003-transfer-atomicity-and-locking-strategy.md
 │       └── assessment.md
 ├── go.mod
 ├── go.sum
@@ -50,86 +45,98 @@ The project is structured using layered architecture principles to separate HTTP
 │   ├── handlers
 │   │   └── account_handler.go
 │   ├── models
-│   │   └── account.go
+│   │   ├── account.go
+│   │   ├── customer.go
+│   │   └── transfer.go
 │   ├── service
 │   │   ├── account_service.go
 │   │   └── account_service_test.go
 │   └── store
-│       └── account_store.go
+│       ├── account_store.go
+│       └── customer_store.go
 ├── Makefile
 ├── README.md
 └── tests
     └── integration
         ├── account_handler_test.go
         └── README.md
+---
 ```
 
----
 
-# Architecture
+## 🏗️ Architecture
 
-The application follows a layered architecture.
+The system follows a layered architecture pattern:
 
 | Layer | Responsibility |
 |---|---|
-| handlers | HTTP request and response handling |
-| service | Business logic and validation |
-| store | Persistence and concurrency control |
-| models | Domain entities |
+| `handlers` | HTTP transport layer (request/response) |
+| `service` | Business logic and validation rules |
+| `store` | Persistence + concurrency control |
+| `models` | Domain entities |
 
-This separation improves:
+### Benefits
 
-- maintainability
-- readability
-- scalability
-- testability
+- Clear separation of concerns
+- High testability
+- Easy future migration to a database
+- Isolated business logic
+- Maintainable API structure
 
 ---
 
-# Running the Application
+## ⚙️ Running the Application
 
-## Start the API server
+### Start the server
 
 ```bash
 go run ./cmd/api
 ```
 
-The server runs on:
-
-```text
-http://localhost:3000
-```
+Server runs at: `http://localhost:3000`
 
 ---
 
-# Running Tests
+## 🧪 Running Tests
 
-## Run all tests
+### Run all tests
 
 ```bash
 go test ./...
 ```
 
-## Run verbose tests
+### Verbose output
 
 ```bash
 go test -v ./...
 ```
 
+### Test coverage includes
+
+**Unit tests**
+- Account creation logic
+- Deposit validation
+- Transfer validation rules
+- Balance retrieval
+- Transfer history logic
+- Error handling cases
+
+**Integration tests**
+- Full HTTP lifecycle
+- Routing correctness
+- JSON validation
+- End-to-end transfer flow
+- Transfer history API validation
+
 ---
 
-# Current API Endpoints
+## 🌐 API Endpoints
 
-## Create Account
+### 🟢 Create Account
 
-### Request
+`POST /accounts`
 
-```http
-POST /accounts
-```
-
-### Example POST Request
-
+**Request**
 ```bash
 curl -X POST http://localhost:3000/accounts \
   -H "Content-Type: application/json" \
@@ -139,179 +146,193 @@ curl -X POST http://localhost:3000/accounts \
   }'
 ```
 
-### Example POST Response
-
+**Response**
 ```json
 {
   "id": 1,
-  "customer_id": 1,
+  "customer": {
+    "id": 1,
+    "name": "Arisha Barron"
+  },
   "balance": 5000
 }
 ```
 
 ---
 
-## Get Account Balance
+### 💰 Get Account Balance
 
-### Request
+`GET /accounts/{id}/balance`
 
-```http
-GET /accounts/{id}/balance
-```
-
-### Example GET Request
-
+**Request**
 ```bash
 curl http://localhost:3000/accounts/1/balance
 ```
 
-### Example GET Response
-
+**Response**
 ```json
 {
-  "account_id": 1,
+  "id": 1,
+  "customer": {
+    "id": 1,
+    "name": "Arisha Barron"
+  },
   "balance": 5000
 }
 ```
 
-### Error Responses
-
-#### Invalid Account ID
-
-```text
-invalid account id
-```
-
-HTTP Status:
-
-```text
-400 Bad Request
-```
+**Errors**
+- `400 Bad Request` → invalid account ID
+- `404 Not Found` → account not found
 
 ---
 
-#### Account Not Found
+### 🔁 Transfer Funds
 
-```text
-account not found
+`POST /transfers`
+
+**Request**
+```bash
+curl -X POST http://localhost:3000/transfers \
+  -H "Content-Type: application/json" \
+  -d '{
+    "from_account_id": 1,
+    "to_account_id": 2,
+    "amount": 1000
+  }'
 ```
 
-HTTP Status:
-
-```text
-404 Not Found
+**Response**
+```json
+{
+  "id": 1,
+  "from_account_id": 1,
+  "to_account_id": 2,
+  "amount": 1000,
+  "created_at": "2026-05-12T11:19:36+02:00"
+}
 ```
 
----
-
-# Design Decisions/Concurrency
-
-Transfers are executed atomically under a write lock to prevent partial balance updates during concurrent operations.
-
-## In-memory persistence
-
-The application currently stores data in memory using Go maps.
-
-This approach was intentionally chosen to:
-
-- simplify local execution
-- reduce infrastructure complexity
-- focus on business logic and architecture
-
-The store layer abstraction allows future migration to persistent database storage with minimal service-layer changes.
+**Business Rules**
+- `amount` must be > 0
+- Cannot transfer to the same account
+- Sender must have sufficient funds
+- Both accounts must exist
 
 ---
 
-## Concurrency Safety
+### 📜 Get Transfer History
 
-The application uses `sync.RWMutex` to protect shared account state.
+`GET /accounts/{id}/transfers`
 
-This ensures:
-
-- safe concurrent reads
-- safe concurrent writes
-- atomic account creation operations
-- safe balance retrieval operations
-
----
-
-## Monetary Representation
-
-Balances are represented using `int64`.
-
-Floating-point types are intentionally avoided because they can introduce precision issues that are unsafe for financial systems.
-
-This ensures:
-
-- deterministic arithmetic
-- no floating-point rounding errors
-- financial correctness
-
----
-
-# Testing Strategy
-
-The project currently includes:
-
-## Unit Tests
-
-Located in:
-
-```text
-internal/service/account_service_test.go
+**Request**
+```bash
+curl http://localhost:3000/accounts/1/transfers
 ```
 
-These tests validate:
+**Response**
+```json
+[
+  {
+    "id": 1,
+    "from_account_id": 1,
+    "to_account_id": 2,
+    "amount": 1000,
+    "created_at": "2026-05-12T11:19:36+02:00"
+  }
+]
+```
 
-- business rules
-- account creation logic
-- deposit validation
-- balance retrieval logic
-- account lookup behavior
-- transfer execution logic
-- insufficient balance validation
-- invalid transfer amount validation
+**Behavior**
+- Returns all transfers involving the account
+- Includes both sent and received transfers
+- Returns empty array `[]` if no transfers exist
 
 ---
 
-## Integration Tests
+## 🔒 Concurrency & Data Safety
 
-Located in:
+- Uses `sync.RWMutex` for thread safety
+- Ensures atomic transfers
+- Prevents race conditions on account updates
+- Guarantees balance consistency
 
-```text
-tests/integration/account_handler_test.go
-```
+---
 
-These tests validate:
+## 💾 Storage Design
 
+- In-memory map-based persistence
+- No external database dependency
+- Fully abstracted store layer
+
+> **Current limitation:** O(n) scan for transfer history due to in-memory map design (acceptable for the scope of this in-memory assessment)
+
+---
+
+## 💰 Monetary Design
+
+- Uses `int64` for balances
+- Avoids floating-point precision issues
+- Ensures deterministic financial calculations
+
+---
+
+## 🧪 Testing Strategy
+
+### Unit Tests
+
+**Location:** `internal/service/account_service_test.go`
+
+**Covers:**
+- Account lifecycle
+- Transfer rules
+- Validation logic
+- Error cases
+- History retrieval logic
+
+### Integration Tests
+
+**Location:** `tests/integration/account_handler_test.go`
+
+**Covers:**
 - HTTP request lifecycle
-- routing
-- request validation
-- response handling
-- end-to-end API behavior
+- JSON validation
+- Routing correctness
+- Full system behavior
+- Transfer + history API verification
 
 ---
 
-# Current Limitations
+## ⚠️ Known Design Notes
 
-The current implementation intentionally does not yet include:
+### Account Duplication Behavior
 
-- fund transfers
-- transfer history
-- persistent database storage
-- authentication
-- transaction logging
+The system currently allows multiple accounts per customer. This is intentional and supports:
+- Real-world banking models
+- Multi-account ownership per customer
 
-These features will be added incrementally in future iterations.
+No uniqueness constraint is enforced.
 
 ---
 
-# Technical Notes
+## 🧭 Future Improvements
 
-- Built using Go modules
-- Uses the Chi router
-- Uses Go standard testing package
-- Follows idiomatic Go project structure conventions
-- Uses layered architecture for separation of concerns
-- Uses `sync.RWMutex` for concurrency safety
-- Uses in-memory storage for simplified assessment execution
+- Persistent database (PostgreSQL / MySQL)
+- Authentication layer
+- Pagination for transfer history
+- Indexing transfers by account (performance optimization)
+- Event logging / audit trail
+- Transaction IDs across services
+
+---
+
+## 📌 Summary
+
+| Feature | Status |
+|---|---|
+| Full account lifecycle | ✔ |
+| Transfer engine with validation | ✔ |
+| Transaction history system | ✔ |
+| Thread-safe in-memory storage | ✔ |
+| Clean layered architecture | ✔ |
+| Complete test coverage (unit + integration) | ✔ |

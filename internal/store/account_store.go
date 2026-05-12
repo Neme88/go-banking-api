@@ -121,3 +121,19 @@ func (s *AccountStore) GetTransferByID(id int64) (*models.Transfer, error) {
 
 	return transfer, nil
 }
+
+// GetTransferHistory returns all transfers involving an account.
+func (s *AccountStore) GetTransferHistory(accountID int64) ([]*models.Transfer, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	var history []*models.Transfer
+
+	for _, transfer := range s.transfers {
+		if transfer.FromAccountID == accountID || transfer.ToAccountID == accountID {
+			history = append(history, transfer)
+		}
+	}
+
+	return history, nil
+}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -50,6 +51,14 @@ type AccountResponse struct {
 	ID       int64            `json:"id"`
 	Customer CustomerResponse `json:"customer"`
 	Balance  int64            `json:"balance"`
+}
+
+type TransferHistoryResponse struct {
+	ID            int64  `json:"id"`
+	FromAccountID int64  `json:"from_account_id"`
+	ToAccountID   int64  `json:"to_account_id"`
+	Amount        int64  `json:"amount"`
+	CreatedAt     string `json:"created_at"`
 }
 
 // --------------------
@@ -245,4 +254,44 @@ func (h *AccountHandler) TransferFunds(
 	w.WriteHeader(http.StatusCreated)
 
 	_ = json.NewEncoder(w).Encode(transfer)
+}
+
+// --------------------
+// GET TRANSFER HISTORY
+// --------------------
+
+func (h *AccountHandler) GetTransferHistory(w http.ResponseWriter, r *http.Request) {
+	accountIDStr := chi.URLParam(r, "id")
+
+	accountID, err := strconv.ParseInt(accountIDStr, 10, 64)
+	if err != nil || accountID <= 0 {
+		writeError(w, http.StatusBadRequest, "invalid account id")
+		return
+	}
+
+	transfers, err := h.service.GetTransferHistory(accountID)
+	if err != nil {
+		if errors.Is(err, store.ErrAccountNotFound) {
+			writeError(w, http.StatusNotFound, "account not found")
+			return
+		}
+
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	response := make([]TransferHistoryResponse, 0, len(transfers))
+
+	for _, t := range transfers {
+		response = append(response, TransferHistoryResponse{
+			ID:            t.ID,
+			FromAccountID: t.FromAccountID,
+			ToAccountID:   t.ToAccountID,
+			Amount:        t.Amount,
+			CreatedAt:     t.CreatedAt.Format(time.RFC3339),
+		})
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(response)
 }

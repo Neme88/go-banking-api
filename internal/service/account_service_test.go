@@ -160,3 +160,58 @@ func TestTransferFunds_InvalidAmount(t *testing.T) {
 		t.Fatal("expected invalid amount error")
 	}
 }
+
+// --------------------
+// GET TRANSFER HISTORY TESTS
+// --------------------
+
+func TestGetTransferHistory_Success(t *testing.T) {
+	accountStore := store.NewAccountStore()
+	customerStore := store.NewCustomerStore()
+	accountService := NewAccountService(accountStore, customerStore)
+
+	from, _ := accountService.CreateAccount(1, 5000)
+	to, _ := accountService.CreateAccount(2, 1000)
+
+	// create transfers
+	_, _ = accountService.TransferFunds(from.ID, to.ID, 1000)
+	_, _ = accountService.TransferFunds(to.ID, from.ID, 500)
+
+	history, err := accountService.GetTransferHistory(from.ID)
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	if len(history) != 2 {
+		t.Errorf("expected 2 transfers, got %d", len(history))
+	}
+}
+
+func TestGetTransferHistory_NoTransfers(t *testing.T) {
+	accountStore := store.NewAccountStore()
+	customerStore := store.NewCustomerStore()
+	accountService := NewAccountService(accountStore, customerStore)
+
+	acc, _ := accountService.CreateAccount(1, 5000)
+
+	history, err := accountService.GetTransferHistory(acc.ID)
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	if len(history) != 0 {
+		t.Errorf("expected 0 transfers, got %d", len(history))
+	}
+}
+
+func TestGetTransferHistory_InvalidAccount(t *testing.T) {
+	accountStore := store.NewAccountStore()
+	customerStore := store.NewCustomerStore()
+	accountService := NewAccountService(accountStore, customerStore)
+
+	_, err := accountService.GetTransferHistory(999)
+
+	if err == nil {
+		t.Fatal("expected error for invalid account")
+	}
+}

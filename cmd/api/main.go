@@ -40,6 +40,7 @@ func main() {
 	router.Post("/accounts", accountHandler.CreateAccount)
 	router.Get("/accounts/{id}/balance", accountHandler.GetBalance)
 	router.Post("/transfers", accountHandler.TransferFunds)
+	router.Get("/accounts/{id}/transfers", accountHandler.GetTransferHistory)
 
 	// -------------------------
 	// Start server
