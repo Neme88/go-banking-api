@@ -87,6 +87,15 @@ The system follows a layered architecture pattern:
 
 ## ⚙️ Running the Application
 
+## Clone Repository
+
+```bash
+git clone http://citiq-prepaid-dfxcsf@git.codesubmit.io/citiq-prepaid/banking-api-ayygfc
+
+cd banking-api-ayygfc
+
+```
+
 ### Start the server
 
 ```bash
